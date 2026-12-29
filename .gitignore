@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+
+# Generated media and analysis artifacts
+*.mp4
+*.mov
+*.webm
+*.wav
+*.json
+*_motion/
+
+# Keep the model asset tracked when the project is put under version control.
+!models/pose_landmarker_full.task

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Count analyzer · Dance Lab</title>
+  <style>
+    :root{--bg:#0b0f12;--panel:#141b20;--line:#26333b;--muted:#9aa8ae;--accent:#c6f36b}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7f6;font:16px/1.45 system-ui,sans-serif}
+    main{max-width:1200px;margin:auto;padding:28px 18px 60px}a{color:var(--accent)}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.muted{color:var(--muted)}
+    .video{background:#000;border-radius:16px;overflow:hidden;margin-top:20px}.video video{width:100%;max-height:68vh;display:block}
+    .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}button{background:#223038;border:1px solid #34454e;color:#fff;padding:10px 14px;border-radius:9px;font:inherit;cursor:pointer}button.primary{background:var(--accent);color:#111b11;border-color:var(--accent);font-weight:800}
+    .timeline{display:flex;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:5px;margin-top:15px}.tick{min-width:74px;padding:12px 7px;text-align:center;border-right:1px solid var(--line);color:var(--muted);cursor:pointer}.tick.active{background:#2d512a;color:#fff;border-radius:8px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:15px}.tag{display:inline-block;padding:5px 9px;background:#29435a;border-radius:99px;margin:3px;color:#d9efff;font-size:.86rem}.row{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}@media(max-width:650px){.top{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body><main>
+  <div class="top"><div><div class="muted">DANCE LAB / COUNT ANALYZER</div><h1>Step through the choreography</h1></div><a href="/">Back to clip setup</a></div>
+  <p class="muted">The clean skeleton-on-original render is shown here. Select a count to jump to that movement, then use the video controls to watch it at any speed.</p>
+  <div class="video"><video id="video" controls playsinline></video></div>
+  <section class="card"><div class="row"><h2 id="count">Loading count move…</h2><span id="confidence" class="muted"></span></div><div class="video"><video id="countVideo" controls playsinline></video></div><div id="labels"></div><p id="stats" class="muted"></p></section>
+  <div class="tools"><button class="primary" id="prev">Previous count</button><button class="primary" id="next">Next count</button><button class="primary" id="replay">Replay current move</button><button id="back">−1 frame</button><button id="forward">+1 frame</button><label class="muted" for="speed">Speed</label><select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option></select><span class="muted" id="time"></span></div>
+  <div id="timeline" class="timeline"></div>
+</main>
+<script>
+const sid=new URLSearchParams(location.search).get('session'),video=document.querySelector('#video'),countVideo=document.querySelector('#countVideo'),timeline=document.querySelector('#timeline'),countEl=document.querySelector('#count');
+const labels=document.querySelector('#labels'),stats=document.querySelector('#stats'),confidence=document.querySelector('#confidence'),speed=document.querySelector('#speed'),timeEl=document.querySelector('#time');
+const prev=document.querySelector('#prev'),next=document.querySelector('#next'),replay=document.querySelector('#replay'),back=document.querySelector('#back'),forward=document.querySelector('#forward');
+let A,counts=[],i=0;
+async function init(){const s=await (await fetch('/api/status/'+sid)).json();if(s.status!=='complete'){countEl.textContent=s.message||'Analysis is still running';return}video.src=s.outputs.original||s.outputs.annotated||('/media/'+sid+'/original.mp4');A=await (await fetch(s.outputs.analysis)).json();counts=A.counts||[];const clips=s.outputs.count_clips||[];counts=counts.map((c,n)=>({...c,clip_url:clips[n]?.url}));timeline.innerHTML=counts.map((c,n)=>`<span class="tick" data-i="${n}">S${c.section||'—'} · ${c.count}</span>`).join('');document.querySelectorAll('.tick').forEach(x=>x.onclick=()=>{i=Number(x.dataset.i);show(true)});show(false)}
+function show(play){const c=counts[i];if(!c)return;countVideo.src=c.clip_url||video.src;countVideo.load();countEl.textContent=`Move ${c.count} · Section ${c.section||'—'} (${c.start.toFixed(2)}s–${c.end.toFixed(2)}s)`;labels.innerHTML=(c.labels||[]).map(x=>`<span class="tag">${x}</span>`).join('');stats.textContent=`Tracking confidence ${Math.round((c.confidence||0)*100)}% · ${c.start.toFixed(2)}s–${c.end.toFixed(2)}s`;document.querySelectorAll('.tick').forEach((x,n)=>x.classList.toggle('active',n===i));if(play)countVideo.play().catch(()=>{})}
+prev.onclick=()=>{i=Math.max(0,i-1);show(true)};next.onclick=()=>{i=Math.min(counts.length-1,i+1);show(true)};replay.onclick=()=>countVideo.play().catch(()=>{});back.onclick=()=>{video.pause();video.currentTime=Math.max(0,video.currentTime-1/(A.fps||30))};forward.onclick=()=>{video.pause();video.currentTime=Math.min(video.duration||A.duration_seconds,video.currentTime+1/(A.fps||30))};speed.onchange=()=>{video.playbackRate=Number(speed.value);countVideo.playbackRate=Number(speed.value)};video.ontimeupdate=()=>timeEl.textContent=`${video.currentTime.toFixed(3)}s`;init();
+</script></body></html>
